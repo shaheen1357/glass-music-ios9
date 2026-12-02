@@ -7,6 +7,7 @@
 #import "GMSettingsViewController.h"
 #import "GMTrackListViewController.h"
 #import "GMTrackCell.h"
+#import "GMTheme.h"
 
 @implementation GMLibraryViewController {
     UISegmentedControl *_seg;
@@ -25,6 +26,8 @@
     [super viewDidLoad];
     [self.tableView registerClass:[GMTrackCell class] forCellReuseIdentifier:@"t"];
     self.tableView.rowHeight = 56;
+    [GMTheme styleTable:self.tableView];
+    self.view.tintColor = [GMTheme teal];
 
     _seg = [[UISegmentedControl alloc] initWithItems:@[@"Songs", @"Albums", @"Artists", @"Lists"]];
     _seg.selectedSegmentIndex = 0;
@@ -67,7 +70,7 @@
 - (UILabel *)emptyLabel:(NSString *)text {
     UILabel *l = [[UILabel alloc] init];
     l.text = text; l.numberOfLines = 0; l.textAlignment = NSTextAlignmentCenter;
-    l.textColor = [UIColor grayColor]; l.font = [UIFont systemFontOfSize:15];
+    l.textColor = [GMTheme mut]; l.font = [UIFont systemFontOfSize:15];
     return l;
 }
 
@@ -131,6 +134,10 @@
         [[GMApp shared].playlists songsForPlaylist:p[@"id"] client:[GMApp shared].client
             done:^(NSArray<GMTrack *> *tracks) { vc.tracks = tracks; }];
     }
+}
+
+- (void)tableView:(UITableView *)t willDisplayCell:(UITableViewCell *)c forRowAtIndexPath:(NSIndexPath *)ip {
+    [GMTheme styleCell:c];
 }
 
 - (void)dealloc { [[NSNotificationCenter defaultCenter] removeObserver:self]; }

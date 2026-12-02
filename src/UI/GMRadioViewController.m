@@ -5,6 +5,7 @@
 #import "GMRadioStore.h"
 #import "GMRadioBrowser.h"
 #import "GMRadioPlayback.h"
+#import "GMTheme.h"
 
 #pragma mark - By Genre
 
@@ -102,10 +103,15 @@
 - (void)viewDidLoad {
     [super viewDidLoad];
     [self.tableView registerClass:[GMStationCell class] forCellReuseIdentifier:@"s"];
+    [GMTheme styleTable:self.tableView];
+    self.view.tintColor = [GMTheme teal];
 
     _search = [[UISearchBar alloc] init];
     _search.placeholder = @"Stations";
     _search.delegate = self;
+    _search.barStyle = UIBarStyleBlack;
+    _search.barTintColor = [GMTheme navyBot];
+    _search.tintColor = [GMTheme teal];
     [_search sizeToFit];
     self.tableView.tableHeaderView = _search;
 
@@ -123,6 +129,13 @@
 }
 
 - (void)reload { if (!_searching) [self.tableView reloadData]; }
+
+- (void)tableView:(UITableView *)t willDisplayCell:(UITableViewCell *)c forRowAtIndexPath:(NSIndexPath *)ip {
+    [GMTheme styleCell:c];
+}
+- (void)tableView:(UITableView *)t willDisplayHeaderView:(UIView *)v forSection:(NSInteger)s {
+    [GMTheme styleHeader:v];
+}
 
 #pragma mark - Search
 

@@ -6,6 +6,7 @@
 #import "GMTrack.h"
 #import "GMTrackCell.h"
 #import "GMRecentSearchStore.h"
+#import "GMTheme.h"
 
 @interface GMSearchViewController () <UISearchBarDelegate, UITableViewDataSource, UITableViewDelegate>
 @end
@@ -21,18 +22,24 @@
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.title = @"Search";
-    self.view.backgroundColor = [UIColor whiteColor];
+    self.view.backgroundColor = [UIColor clearColor];
+    self.view.tintColor = [GMTheme teal];
     _results = @[];
 
     _search = [[UISearchBar alloc] init];
     _search.delegate = self;
     _search.placeholder = @"Songs, artists, albums";
     _search.autocapitalizationType = UITextAutocapitalizationTypeNone;
+    _search.barStyle = UIBarStyleBlack;
+    _search.barTintColor = [GMTheme navyBot];
+    _search.tintColor = [GMTheme teal];
+    _search.backgroundImage = [[UIImage alloc] init];   // flat, no default 1px bar edges
 
     _table = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStylePlain];
     _table.dataSource = self; _table.delegate = self; _table.rowHeight = 56;
     [_table registerClass:[GMTrackCell class] forCellReuseIdentifier:@"t"];
     _table.keyboardDismissMode = UIScrollViewKeyboardDismissModeOnDrag;
+    [GMTheme styleTable:_table];
 
     [self.view addSubview:_search];
     [self.view addSubview:_table];
@@ -101,6 +108,12 @@
 
 - (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s {
     return (!_showingResults && _recentRows.count) ? @"Recent Searches" : nil;
+}
+- (void)tableView:(UITableView *)t willDisplayCell:(UITableViewCell *)c forRowAtIndexPath:(NSIndexPath *)ip {
+    [GMTheme styleCell:c];
+}
+- (void)tableView:(UITableView *)t willDisplayHeaderView:(UIView *)v forSection:(NSInteger)s {
+    [GMTheme styleHeader:v];
 }
 
 - (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s {

@@ -77,6 +77,60 @@
         [p stroke];
     } else if ([name isEqualToString:@"dot"]) {
         [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(7, 7, 10, 10)] fill];
+    } else if ([name isEqualToString:@"home"]) {
+        [p moveToPoint:CGPointMake(4, 11)]; [p addLineToPoint:CGPointMake(12, 4)]; [p addLineToPoint:CGPointMake(20, 11)];
+        [p moveToPoint:CGPointMake(6, 10)]; [p addLineToPoint:CGPointMake(6, 20)];
+        [p addLineToPoint:CGPointMake(18, 20)]; [p addLineToPoint:CGPointMake(18, 10)];
+        [p stroke];
+    } else if ([name isEqualToString:@"grid"]) {
+        CGFloat xs[2] = {4.5, 13}, ys[2] = {4.5, 13}, s = 6.5;
+        for (int i = 0; i < 2; i++) for (int j = 0; j < 2; j++) {
+            UIBezierPath *r = [UIBezierPath bezierPathWithRoundedRect:CGRectMake(xs[i], ys[j], s, s) cornerRadius:1.6];
+            r.lineWidth = lw; [r stroke];
+        }
+    } else if ([name isEqualToString:@"radio"]) {
+        [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(10.5, 10.5, 3, 3)] fill];
+        CGFloat rads[2] = {5, 8}, sp[2] = {0.9, 0.7};
+        for (int i = 0; i < 2; i++) {
+            UIBezierPath *l = [UIBezierPath bezierPathWithArcCenter:CGPointMake(12, 12) radius:rads[i]
+                startAngle:-sp[i] endAngle:sp[i] clockwise:YES]; l.lineWidth = lw; [l stroke];
+            UIBezierPath *r = [UIBezierPath bezierPathWithArcCenter:CGPointMake(12, 12) radius:rads[i]
+                startAngle:M_PI - sp[i] endAngle:M_PI + sp[i] clockwise:YES]; r.lineWidth = lw; [r stroke];
+        }
+    } else if ([name isEqualToString:@"search"]) {
+        UIBezierPath *c = [UIBezierPath bezierPathWithOvalInRect:CGRectMake(5, 5, 10, 10)];
+        c.lineWidth = lw; [c stroke];
+        [p moveToPoint:CGPointMake(14.5, 14.5)]; [p addLineToPoint:CGPointMake(20, 20)]; [p stroke];
+    } else if ([name isEqualToString:@"gear"]) {
+        UIBezierPath *c = [UIBezierPath bezierPathWithOvalInRect:CGRectMake(8, 8, 8, 8)];
+        c.lineWidth = lw; [c stroke];
+        for (int i = 0; i < 8; i++) {
+            CGFloat a = i * M_PI / 4.0;
+            UIBezierPath *t = [UIBezierPath bezierPath];
+            [t moveToPoint:CGPointMake(12 + cos(a) * 8, 12 + sin(a) * 8)];
+            [t addLineToPoint:CGPointMake(12 + cos(a) * 10.5, 12 + sin(a) * 10.5)];
+            t.lineWidth = lw; t.lineCapStyle = kCGLineCapRound; [t stroke];
+        }
+    } else if ([name isEqualToString:@"clock"]) {
+        UIBezierPath *c = [UIBezierPath bezierPathWithOvalInRect:CGRectMake(3.5, 3.5, 17, 17)];
+        c.lineWidth = lw; [c stroke];
+        [p moveToPoint:CGPointMake(12, 7)]; [p addLineToPoint:CGPointMake(12, 12)];
+        [p addLineToPoint:CGPointMake(15.5, 14)]; [p stroke];
+    } else if ([name isEqualToString:@"disc"]) {
+        UIBezierPath *c = [UIBezierPath bezierPathWithOvalInRect:CGRectMake(3.5, 3.5, 17, 17)];
+        c.lineWidth = lw; [c stroke];
+        [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(10.5, 10.5, 3, 3)] fill];
+    } else if ([name isEqualToString:@"note"]) {
+        [p moveToPoint:CGPointMake(9, 18)]; [p addLineToPoint:CGPointMake(9, 6)];
+        [p addLineToPoint:CGPointMake(19, 4)]; [p addLineToPoint:CGPointMake(19, 16)]; [p stroke];
+        [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(5.5, 16, 3.6, 3.6)] fill];
+        [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(15.5, 14, 3.6, 3.6)] fill];
+    } else if ([name isEqualToString:@"chevronLeft"]) {
+        [p moveToPoint:CGPointMake(15, 6)]; [p addLineToPoint:CGPointMake(9, 12)];
+        [p addLineToPoint:CGPointMake(15, 18)]; [p stroke];
+    } else if ([name isEqualToString:@"ellipsis"]) {
+        for (int i = 0; i < 3; i++)
+            [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(4.5 + i * 6.5, 10.5, 3, 3)] fill];
     }
 
     UIImage *img = UIGraphicsGetImageFromCurrentImageContext();

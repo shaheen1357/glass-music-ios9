@@ -1,5 +1,5 @@
 #import "GMAppDelegate.h"
-#import "GMRootViewController.h"
+#import "GMShellViewController.h"
 #import "GMApp.h"
 #import <AVFoundation/AVFoundation.h>
 
@@ -17,7 +17,7 @@
     [[GMApp shared] start];
 
     self.window = [[UIWindow alloc] initWithFrame:[[UIScreen mainScreen] bounds]];
-    self.window.rootViewController = [[GMRootViewController alloc] init];
+    self.window.rootViewController = [[GMShellViewController alloc] init];
     [self.window makeKeyAndVisible];
     return YES;
 }

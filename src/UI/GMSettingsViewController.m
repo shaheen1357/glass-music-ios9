@@ -4,6 +4,7 @@
 #import "GMPlayer.h"
 #import "GMLibraryStore.h"
 #import "GMCache.h"
+#import "GMTheme.h"
 
 // Sections.
 typedef NS_ENUM(NSInteger, GMSettingsSection) {
@@ -25,9 +26,20 @@ typedef NS_ENUM(NSInteger, GMSettingsSection) {
         name:GMDownloadsChanged object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(reload)
         name:GMPlayerDidChange object:nil];
+    [GMTheme styleTable:self.tableView];
+    self.view.tintColor = [GMTheme teal];
 }
 - (void)reload { [self.tableView reloadData]; }
 - (void)viewWillAppear:(BOOL)a { [super viewWillAppear:a]; [self.tableView reloadData]; }
+- (void)tableView:(UITableView *)t willDisplayCell:(UITableViewCell *)c forRowAtIndexPath:(NSIndexPath *)ip {
+    [GMTheme styleCell:c];
+}
+- (void)tableView:(UITableView *)t willDisplayHeaderView:(UIView *)v forSection:(NSInteger)s {
+    [GMTheme styleHeader:v];
+}
+- (void)tableView:(UITableView *)t willDisplayFooterView:(UIView *)v forSection:(NSInteger)s {
+    [GMTheme styleHeader:v];
+}
 
 #pragma mark - Helpers
 
@@ -131,7 +143,9 @@ typedef NS_ENUM(NSInteger, GMSettingsSection) {
             break;
         case GMSecAbout: {
             c.textLabel.text = @"Version"; c.selectionStyle = UITableViewCellSelectionStyleNone;
-            c.detailTextLabel.text = [NSBundle mainBundle].infoDictionary[@"CFBundleShortVersionString"] ?: @"0.1.0";
+            NSString *gmShort = [NSBundle mainBundle].infoDictionary[@"CFBundleShortVersionString"] ?: @"?";
+            NSString *gmBuild = [NSBundle mainBundle].infoDictionary[@"CFBundleVersion"] ?: @"?";
+            c.detailTextLabel.text = [NSString stringWithFormat:@"%@ (%@)", gmShort, gmBuild];
             break;
         }
     }

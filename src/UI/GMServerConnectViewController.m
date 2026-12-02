@@ -1,6 +1,7 @@
 #import "GMServerConnectViewController.h"
 #import "GMApp.h"
 #import "GMSubsonicClient.h"
+#import "GMTheme.h"
 
 @implementation GMServerConnectViewController {
     UITextField *_url, *_user, *_pass;
@@ -10,7 +11,8 @@
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.title = @"Connect to Server";
-    self.view.backgroundColor = [UIColor whiteColor];
+    self.view.backgroundColor = [GMTheme bg];
+    self.view.tintColor = [GMTheme teal];
 
     _url  = [self fieldPlaceholder:@"http://host:4533"];
     _url.keyboardType = UIKeyboardTypeURL;
@@ -33,7 +35,7 @@
 
     _status = [[UILabel alloc] init];
     _status.numberOfLines = 0; _status.textAlignment = NSTextAlignmentCenter;
-    _status.font = [UIFont systemFontOfSize:14]; _status.textColor = [UIColor grayColor];
+    _status.font = [UIFont systemFontOfSize:14]; _status.textColor = [GMTheme mut];
 
     NSArray *rows = @[_url, _user, _pass, connect, _status];
     CGFloat y = 92, w = self.view.bounds.size.width - 40;
@@ -42,7 +44,7 @@
         v.autoresizingMask = UIViewAutoresizingFlexibleWidth;
         if ([v isKindOfClass:[UITextField class]]) {
             UIView *line = [[UIView alloc] initWithFrame:CGRectMake(20, y + 44, w, 0.5)];
-            line.backgroundColor = [UIColor colorWithWhite:0.85 alpha:1];
+            line.backgroundColor = [GMTheme line];
             line.autoresizingMask = UIViewAutoresizingFlexibleWidth;
             [self.view addSubview:line];
         }
@@ -53,7 +55,11 @@
 
 - (UITextField *)fieldPlaceholder:(NSString *)ph {
     UITextField *f = [[UITextField alloc] init];
-    f.placeholder = ph; f.font = [UIFont systemFontOfSize:17];
+    f.font = [UIFont systemFontOfSize:17];
+    f.textColor = [GMTheme ink];
+    f.keyboardAppearance = UIKeyboardAppearanceDark;
+    f.attributedPlaceholder = [[NSAttributedString alloc] initWithString:ph
+        attributes:@{ NSForegroundColorAttributeName: [GMTheme faint] }];
     f.clearButtonMode = UITextFieldViewModeWhileEditing;
     return f;
 }

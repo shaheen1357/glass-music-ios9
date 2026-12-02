@@ -8,6 +8,7 @@
 #import "GMTrackListViewController.h"
 #import "GMSmartShuffle.h"
 #import "GMMixBuilder.h"
+#import "GMTheme.h"
 
 // Sections: quick actions, Made for You, Downloaded.
 enum { GMHomeActions, GMHomeMixes, GMHomeDownloads, GMHomeSectionCount };
@@ -25,6 +26,8 @@ enum { GMHomeActions, GMHomeMixes, GMHomeDownloads, GMHomeSectionCount };
 - (void)viewDidLoad {
     [super viewDidLoad];
     [self.tableView registerClass:[GMTrackCell class] forCellReuseIdentifier:@"t"];
+    [GMTheme styleTable:self.tableView];
+    self.view.tintColor = [GMTheme teal];
     NSNotificationCenter *nc = [NSNotificationCenter defaultCenter];
     [nc addObserver:self selector:@selector(reload) name:GMDownloadsChanged object:nil];
     [nc addObserver:self selector:@selector(reload) name:GMLibraryDidChange object:nil];
@@ -97,6 +100,14 @@ enum { GMHomeActions, GMHomeMixes, GMHomeDownloads, GMHomeSectionCount };
     } else {
         p.shuffled = NO; [p playTracks:_downloaded startAt:ip.row];
     }
+}
+
+- (void)tableView:(UITableView *)t willDisplayCell:(UITableViewCell *)c forRowAtIndexPath:(NSIndexPath *)ip {
+    [GMTheme styleCell:c];
+    if (ip.section == GMHomeActions) c.textLabel.textColor = [GMTheme teal];   // keep the accent actions
+}
+- (void)tableView:(UITableView *)t willDisplayHeaderView:(UIView *)v forSection:(NSInteger)s {
+    [GMTheme styleHeader:v];
 }
 
 - (void)dealloc { [[NSNotificationCenter defaultCenter] removeObserver:self]; }
