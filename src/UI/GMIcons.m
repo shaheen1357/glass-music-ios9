@@ -131,6 +131,12 @@
     } else if ([name isEqualToString:@"ellipsis"]) {
         for (int i = 0; i < 3; i++)
             [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(4.5 + i * 6.5, 10.5, 3, 3)] fill];
+    } else if ([name isEqualToString:@"person"]) {
+        UIBezierPath *head = [UIBezierPath bezierPathWithOvalInRect:CGRectMake(8.5, 3.5, 7, 7)];
+        head.lineWidth = lw; [head stroke];
+        UIBezierPath *body = [UIBezierPath bezierPath];
+        [body addArcWithCenter:CGPointMake(12, 20) radius:7 startAngle:M_PI endAngle:0 clockwise:YES];
+        body.lineWidth = lw; body.lineCapStyle = kCGLineCapRound; [body stroke];
     }
 
     UIImage *img = UIGraphicsGetImageFromCurrentImageContext();

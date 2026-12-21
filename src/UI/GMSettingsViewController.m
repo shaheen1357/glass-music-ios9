@@ -107,13 +107,13 @@ typedef NS_ENUM(NSInteger, GMSettingsSection) {
                                c.accessoryType = UITableViewCellAccessoryDisclosureIndicator; }
             else if (ip.row == 1) {
                 c.textLabel.text = @"Offline Mode"; c.selectionStyle = UITableViewCellSelectionStyleNone;
-                UISwitch *sw = [[UISwitch alloc] init];
+                UISwitch *sw = [[UISwitch alloc] init]; sw.onTintColor = [GMTheme teal];
                 sw.on = app.player.offlineOnly;
                 [sw addTarget:self action:@selector(toggleOffline:) forControlEvents:UIControlEventValueChanged];
                 c.accessoryView = sw;
             } else if (ip.row == 2) {
                 c.textLabel.text = @"Autoplay"; c.selectionStyle = UITableViewCellSelectionStyleNone;
-                UISwitch *sw = [[UISwitch alloc] init];
+                UISwitch *sw = [[UISwitch alloc] init]; sw.onTintColor = [GMTheme teal];
                 sw.on = app.player.autoplayEnabled;
                 [sw addTarget:self action:@selector(toggleAutoplay:) forControlEvents:UIControlEventValueChanged];
                 c.accessoryView = sw;

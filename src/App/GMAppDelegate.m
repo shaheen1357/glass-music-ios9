@@ -1,5 +1,6 @@
 #import "GMAppDelegate.h"
 #import "GMShellViewController.h"
+#import "GMRootViewController.h"
 #import "GMApp.h"
 #import <AVFoundation/AVFoundation.h>
 
@@ -17,7 +18,11 @@
     [[GMApp shared] start];
 
     self.window = [[UIWindow alloc] initWithFrame:[[UIScreen mainScreen] bounds]];
-    self.window.rootViewController = [[GMShellViewController alloc] init];
+    // iPad gets the Spotify desktop shell; iPhone (4S) gets the tab-based phone shell.
+    BOOL ipad = (UI_USER_INTERFACE_IDIOM() == UIUserInterfaceIdiomPad);
+    self.window.rootViewController = ipad
+        ? (UIViewController *)[[GMShellViewController alloc] init]
+        : (UIViewController *)[[GMRootViewController alloc] init];
     [self.window makeKeyAndVisible];
     return YES;
 }

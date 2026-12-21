@@ -17,20 +17,21 @@
 #import "GMTrackListViewController.h"
 #import <QuartzCore/QuartzCore.h>
 
+// pages: 0 Home · 1 Library · 2 Radio · 3 Search · 4 Settings
 @interface GMShellViewController () <UITableViewDataSource, UITableViewDelegate>
-@property (nonatomic, strong) CAGradientLayer *grad;
-@property (nonatomic, strong) UIView *rail;
-@property (nonatomic, strong) UIView *sidebar;
+@property (nonatomic, strong) UIView *topBar;
+@property (nonatomic, strong) UIView *sidebar;       // "Your Library"
 @property (nonatomic, strong) UITableView *plTable;
 @property (nonatomic, strong) UIView *mainBox;
 @property (nonatomic, strong) NSArray<UINavigationController *> *navs;
-@property (nonatomic, strong) NSArray<UIButton *> *railButtons;
 @property (nonatomic) NSInteger page;
+
+@property (nonatomic, strong) UIButton *homeBtn, *radioBtn, *searchPill, *profileBtn, *libHeaderBtn;
 
 @property (nonatomic, strong) UIControl *player;
 @property (nonatomic, strong) GMArtView *chipArt;
 @property (nonatomic, strong) UILabel *chipTitle, *chipArtist, *tElapsed, *tRemain;
-@property (nonatomic, strong) UIButton *pPrev, *pPlay, *pNext;
+@property (nonatomic, strong) UIButton *pShuffle, *pPrev, *pPlay, *pNext, *pRepeat;
 @property (nonatomic, strong) UIView *miniTrack, *miniFill;
 
 @property (nonatomic, strong) NSArray<NSDictionary *> *playlists;
@@ -41,10 +42,7 @@
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.view.backgroundColor = [GMTheme bg];
-    self.grad = [GMTheme shellGradient];
-    [self.view.layer insertSublayer:self.grad atIndex:0];
 
-    // page nav stacks
     GMHomeViewController *home = [[GMHomeViewController alloc] init];
     GMLibraryViewController *lib = [[GMLibraryViewController alloc] init];
     GMRadioViewController *radio = [[GMRadioViewController alloc] init];
@@ -57,11 +55,12 @@
         [n didMoveToParentViewController:self];
     }
 
-    [self buildRail];
+    [self buildTopBar];
     [self buildSidebar];
     self.mainBox = [[UIView alloc] init];
-    [GMTheme frost:self.mainBox radius:20];
+    self.mainBox.backgroundColor = [GMTheme bg];
     self.mainBox.clipsToBounds = YES;
+    self.mainBox.layer.cornerRadius = 10;
     [self.view addSubview:self.mainBox];
     [self buildPlayer];
 
@@ -77,7 +76,7 @@
 
 - (UINavigationController *)nav:(UIViewController *)root {
     UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:root];
-    n.navigationBar.barTintColor = [GMTheme navyBot];
+    n.navigationBar.barTintColor = [GMTheme bg];
     n.navigationBar.translucent = NO;
     n.navigationBar.tintColor = [GMTheme teal];
     n.navigationBar.titleTextAttributes = @{ NSForegroundColorAttributeName: [GMTheme ink] };
@@ -85,165 +84,180 @@
     return n;
 }
 
-#pragma mark - chrome
+#pragma mark - top bar
 
-- (void)buildRail {
-    self.rail = [[UIView alloc] init];
-    [GMTheme frost:self.rail radius:20];
-    [self.view addSubview:self.rail];
+- (void)buildTopBar {
+    self.topBar = [[UIView alloc] init];
+    self.topBar.backgroundColor = [GMTheme bg];
+    [self.view addSubview:self.topBar];
 
-    NSArray *glyphs = @[@"home", @"grid", @"radio", @"search", @"gear"];
-    NSMutableArray *btns = [NSMutableArray array];
-    for (NSInteger i = 0; i < glyphs.count; i++) {
-        UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
-        b.tag = i;
-        b.layer.cornerRadius = 12;
-        [b setImage:[GMIcons glyph:glyphs[i] size:22 color:[GMTheme mut]] forState:UIControlStateNormal];
-        [b setImage:[GMIcons glyph:glyphs[i] size:22 color:[UIColor whiteColor]] forState:UIControlStateSelected];
-        [b addTarget:self action:@selector(railTap:) forControlEvents:UIControlEventTouchUpInside];
-        [self.rail addSubview:b];
-        [btns addObject:b];
-    }
-    self.railButtons = btns;
+    self.homeBtn = [self roundButton:@"home" action:@selector(goHome)];
+    [self.topBar addSubview:self.homeBtn];
+
+    self.searchPill = [UIButton buttonWithType:UIButtonTypeCustom];
+    self.searchPill.backgroundColor = [GMTheme panel2];
+    self.searchPill.layer.cornerRadius = 20;
+    self.searchPill.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
+    [self.searchPill setImage:[GMIcons glyph:@"search" size:18 color:[GMTheme mut]] forState:UIControlStateNormal];
+    [self.searchPill setTitle:@"  What do you want to play?" forState:UIControlStateNormal];
+    [self.searchPill setTitleColor:[GMTheme mut] forState:UIControlStateNormal];
+    self.searchPill.titleLabel.font = [UIFont systemFontOfSize:14];
+    self.searchPill.contentEdgeInsets = UIEdgeInsetsMake(0, 14, 0, 14);
+    [self.searchPill addTarget:self action:@selector(goSearch) forControlEvents:UIControlEventTouchUpInside];
+    [self.topBar addSubview:self.searchPill];
+
+    self.radioBtn = [UIButton buttonWithType:UIButtonTypeCustom];
+    [self.radioBtn setImage:[GMIcons glyph:@"radio" size:22 color:[GMTheme mut]] forState:UIControlStateNormal];
+    [self.radioBtn addTarget:self action:@selector(goRadio) forControlEvents:UIControlEventTouchUpInside];
+    [self.topBar addSubview:self.radioBtn];
+
+    self.profileBtn = [UIButton buttonWithType:UIButtonTypeCustom];
+    self.profileBtn.backgroundColor = [GMTheme panel2];
+    self.profileBtn.layer.cornerRadius = 17;
+    [self.profileBtn setImage:[GMIcons glyph:@"person" size:18 color:[GMTheme ink]] forState:UIControlStateNormal];
+    [self.profileBtn addTarget:self action:@selector(goSettings) forControlEvents:UIControlEventTouchUpInside];
+    [self.topBar addSubview:self.profileBtn];
+}
+
+- (UIButton *)roundButton:(NSString *)glyph action:(SEL)sel {
+    UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
+    b.backgroundColor = [GMTheme panel];
+    b.layer.cornerRadius = 20;
+    [b setImage:[GMIcons glyph:glyph size:22 color:[GMTheme ink]] forState:UIControlStateNormal];
+    [b addTarget:self action:sel forControlEvents:UIControlEventTouchUpInside];
+    return b;
 }
 
 - (void)buildSidebar {
     self.sidebar = [[UIView alloc] init];
-    [GMTheme frost:self.sidebar radius:20];
+    [GMTheme frost:self.sidebar radius:10];
     [self.view addSubview:self.sidebar];
 
-    UILabel *title = [[UILabel alloc] init];
-    title.tag = 11;
-    title.text = @"music";
-    title.font = [UIFont systemFontOfSize:20 weight:UIFontWeightBold];
-    title.textColor = [GMTheme ink];
-    [self.sidebar addSubview:title];
-
-    UILabel *all = [[UILabel alloc] init];
-    all.tag = 12;
-    all.text = @"All Music";
-    all.font = [UIFont systemFontOfSize:12];
-    all.textColor = [GMTheme mut];
-    [self.sidebar addSubview:all];
-
-    UILabel *cap = [[UILabel alloc] init];
-    cap.tag = 13;
-    cap.text = @"Playlists";
-    cap.font = [UIFont systemFontOfSize:12 weight:UIFontWeightSemibold];
-    cap.textColor = [GMTheme mut];
-    [self.sidebar addSubview:cap];
+    self.libHeaderBtn = [UIButton buttonWithType:UIButtonTypeCustom];
+    self.libHeaderBtn.tag = 11;
+    self.libHeaderBtn.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
+    [self.libHeaderBtn setTitle:@"Your Library" forState:UIControlStateNormal];
+    [self.libHeaderBtn setTitleColor:[GMTheme mut] forState:UIControlStateNormal];
+    [self.libHeaderBtn setTitleColor:[GMTheme ink] forState:UIControlStateSelected];
+    self.libHeaderBtn.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightBold];
+    [self.libHeaderBtn addTarget:self action:@selector(goLibrary) forControlEvents:UIControlEventTouchUpInside];
+    [self.sidebar addSubview:self.libHeaderBtn];
 
     self.plTable = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStylePlain];
     self.plTable.backgroundColor = [UIColor clearColor];
     self.plTable.separatorStyle = UITableViewCellSeparatorStyleNone;
     self.plTable.dataSource = self;
     self.plTable.delegate = self;
-    self.plTable.rowHeight = 40;
+    self.plTable.rowHeight = 56;
     self.plTable.showsVerticalScrollIndicator = NO;
     [self.sidebar addSubview:self.plTable];
 }
 
 - (void)buildPlayer {
     self.player = [[UIControl alloc] init];
-    [GMTheme frost:self.player radius:18];
+    self.player.backgroundColor = [GMTheme bg];
+    UIView *hair = [[UIView alloc] init]; hair.tag = 91; hair.backgroundColor = [GMTheme line];
+    [self.player addSubview:hair];
     [self.view addSubview:self.player];
 
-    self.pPrev = [self barIcon:@"prev" action:@selector(prev)];
-    self.pPlay = [self barIcon:@"play" action:@selector(togglePlay)];
-    self.pNext = [self barIcon:@"next" action:@selector(next)];
-    [self.player addSubview:self.pPrev];
-    [self.player addSubview:self.pPlay];
-    [self.player addSubview:self.pNext];
-
     self.chipArt = [[GMArtView alloc] init];
-    self.chipArt.layer.cornerRadius = 8;
+    self.chipArt.layer.cornerRadius = 6;
     [self.player addSubview:self.chipArt];
     self.chipTitle = [self plabel:13 color:[GMTheme ink] weight:UIFontWeightSemibold];
     self.chipArtist = [self plabel:11 color:[GMTheme mut] weight:UIFontWeightRegular];
     [self.player addSubview:self.chipTitle];
     [self.player addSubview:self.chipArtist];
 
+    self.pShuffle = [self ctlIcon:@"shuffle" size:18 color:[GMTheme mut] action:@selector(shuffle)];
+    self.pPrev    = [self ctlIcon:@"prev" size:20 color:[GMTheme ink] action:@selector(prev)];
+    self.pNext    = [self ctlIcon:@"next" size:20 color:[GMTheme ink] action:@selector(next)];
+    self.pRepeat  = [self ctlIcon:@"repeat" size:18 color:[GMTheme mut] action:@selector(repeatCycle)];
+    // green round play button
+    self.pPlay = [UIButton buttonWithType:UIButtonTypeCustom];
+    self.pPlay.backgroundColor = [GMTheme teal];
+    self.pPlay.layer.cornerRadius = 17;
+    [self.pPlay setImage:[GMIcons glyph:@"play" size:18 color:[UIColor blackColor]] forState:UIControlStateNormal];
+    [self.pPlay addTarget:self action:@selector(togglePlay) forControlEvents:UIControlEventTouchUpInside];
+    [self.player addSubview:self.pShuffle]; [self.player addSubview:self.pPrev];
+    [self.player addSubview:self.pPlay]; [self.player addSubview:self.pNext];
+    [self.player addSubview:self.pRepeat];
+
     self.tElapsed = [self plabel:10 color:[GMTheme mut] weight:UIFontWeightRegular];
-    self.tRemain = [self plabel:10 color:[GMTheme mut] weight:UIFontWeightRegular];
+    self.tRemain  = [self plabel:10 color:[GMTheme mut] weight:UIFontWeightRegular];
     self.tRemain.textAlignment = NSTextAlignmentRight;
-    [self.player addSubview:self.tElapsed];
-    [self.player addSubview:self.tRemain];
+    [self.player addSubview:self.tElapsed]; [self.player addSubview:self.tRemain];
     self.miniTrack = [[UIView alloc] init];
-    self.miniTrack.backgroundColor = [UIColor colorWithWhite:1 alpha:0.14];
-    self.miniTrack.layer.cornerRadius = 1.5;
+    self.miniTrack.backgroundColor = [UIColor colorWithWhite:1 alpha:0.2];
+    self.miniTrack.layer.cornerRadius = 2;
     [self.player addSubview:self.miniTrack];
     self.miniFill = [[UIView alloc] init];
-    self.miniFill.backgroundColor = [GMTheme teal];
-    self.miniFill.layer.cornerRadius = 1.5;
+    self.miniFill.backgroundColor = [GMTheme ink];   // Spotify: white, greens on hover
+    self.miniFill.layer.cornerRadius = 2;
     [self.miniTrack addSubview:self.miniFill];
 
     [self.player addTarget:self action:@selector(openNowPlaying) forControlEvents:UIControlEventTouchUpInside];
 }
 
-- (UIButton *)barIcon:(NSString *)glyph action:(SEL)sel {
+- (UIButton *)ctlIcon:(NSString *)glyph size:(CGFloat)sz color:(UIColor *)c action:(SEL)sel {
     UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
-    [b setImage:[GMIcons glyph:glyph size:(([glyph isEqualToString:@"play"]) ? 20 : 18) color:[GMTheme ink]]
-       forState:UIControlStateNormal];
+    [b setImage:[GMIcons glyph:glyph size:sz color:c] forState:UIControlStateNormal];
     [b addTarget:self action:sel forControlEvents:UIControlEventTouchUpInside];
     return b;
 }
 - (UILabel *)plabel:(CGFloat)sz color:(UIColor *)c weight:(UIFontWeight)w {
     UILabel *l = [[UILabel alloc] init];
-    l.font = [UIFont systemFontOfSize:sz weight:w];
-    l.textColor = c;
-    return l;
+    l.font = [UIFont systemFontOfSize:sz weight:w]; l.textColor = c; return l;
 }
 
 #pragma mark - layout
 
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
-    self.grad.frame = self.view.bounds;
     CGFloat W = self.view.bounds.size.width, H = self.view.bounds.size.height;
     CGFloat top = [UIApplication sharedApplication].statusBarFrame.size.height; if (top < 1) top = 20;
-    CGFloat pad = 14, gap = 12, playerH = 62;
+    CGFloat pad = 8, gap = 8, topH = 56, playerH = 76;
 
-    CGFloat cTop = top + pad;
-    CGFloat playerY = H - pad - playerH;
-    CGFloat cBot = playerY - gap;
-    CGFloat railW = 56, sideW = MIN(230, (W - pad * 2 - railW - gap * 2) * 0.42);
+    self.topBar.frame = CGRectMake(0, top, W, topH);
+    CGFloat ty = (topH - 40) / 2.0;
+    self.homeBtn.frame = CGRectMake(pad + 8, ty, 40, 40);
+    self.searchPill.frame = CGRectMake(pad + 56, ty, MIN(360, W * 0.38), 40);
+    self.radioBtn.frame = CGRectMake(CGRectGetMaxX(self.searchPill.frame) + 8, ty, 40, 40);
+    self.profileBtn.frame = CGRectMake(W - pad - 42, (topH - 34) / 2.0, 34, 34);
 
-    self.rail.frame = CGRectMake(pad, cTop, railW, cBot - cTop);
-    self.sidebar.frame = CGRectMake(pad + railW + gap, cTop, sideW, cBot - cTop);
-    CGFloat mainX = CGRectGetMaxX(self.sidebar.frame) + gap;
-    self.mainBox.frame = CGRectMake(mainX, cTop, W - pad - mainX, cBot - cTop);
+    CGFloat bodyTop = top + topH;
+    CGFloat bodyBot = H - playerH;
+    CGFloat sideW = MIN(300, W * 0.28);
+    self.sidebar.frame = CGRectMake(pad, bodyTop, sideW, bodyBot - bodyTop - gap);
+    CGFloat mainX = pad + sideW + gap;
+    self.mainBox.frame = CGRectMake(mainX, bodyTop, W - pad - mainX, bodyBot - bodyTop - gap);
 
-    // rail buttons: four at top, gear pinned to bottom
-    CGFloat bx = (railW - 38) / 2.0, by = 12;
-    for (NSInteger i = 0; i < (NSInteger)self.railButtons.count; i++) {
-        UIButton *b = self.railButtons[i];
-        if (i == 4) b.frame = CGRectMake(bx, self.rail.bounds.size.height - 50, 38, 38);
-        else { b.frame = CGRectMake(bx, by, 38, 38); by += 46; }
-    }
+    self.libHeaderBtn.frame = CGRectMake(14, 10, sideW - 28, 30);
+    self.plTable.frame = CGRectMake(6, 46, sideW - 12, self.sidebar.bounds.size.height - 52);
 
-    // sidebar
-    [self.sidebar viewWithTag:11].frame = CGRectMake(16, 18, sideW - 32, 24);
-    [self.sidebar viewWithTag:12].frame = CGRectMake(16, 44, sideW - 32, 16);
-    [self.sidebar viewWithTag:13].frame = CGRectMake(16, 72, sideW - 32, 16);
-    self.plTable.frame = CGRectMake(6, 94, sideW - 12, self.sidebar.bounds.size.height - 104);
-
-    // selected page fills mainBox
     UINavigationController *n = self.navs[self.page];
     n.view.frame = self.mainBox.bounds;
 
     // player bar
-    self.player.frame = CGRectMake(pad, playerY, W - pad * 2, playerH);
-    CGFloat pw = self.player.bounds.size.width;
-    self.pPrev.frame = CGRectMake(14, 11, 40, 40);
-    self.pPlay.frame = CGRectMake(54, 11, 44, 40);
-    self.pNext.frame = CGRectMake(98, 11, 40, 40);
-    self.chipArt.frame = CGRectMake(150, 11, 40, 40);
-    self.chipTitle.frame = CGRectMake(198, 12, 150, 18);
-    self.chipArtist.frame = CGRectMake(198, 31, 150, 16);
-    CGFloat miniX = 370, miniR = pw - 60;
-    self.tElapsed.frame = CGRectMake(miniX, 26, 32, 12);
-    self.miniTrack.frame = CGRectMake(miniX + 38, 30, miniR - miniX - 76, 3);
-    self.tRemain.frame = CGRectMake(miniR - 34, 26, 32, 12);
+    self.player.frame = CGRectMake(0, H - playerH, W, playerH);
+    [self.player viewWithTag:91].frame = CGRectMake(0, 0, W, 0.5);
+    CGFloat midY = playerH / 2.0;
+    self.chipArt.frame = CGRectMake(14, midY - 24, 48, 48);
+    self.chipTitle.frame = CGRectMake(70, midY - 18, 190, 18);
+    self.chipArtist.frame = CGRectMake(70, midY + 1, 190, 16);
+
+    // centre transport cluster
+    CGFloat cx = W / 2.0;
+    self.pPlay.frame = CGRectMake(cx - 17, 12, 34, 34);
+    self.pPrev.frame = CGRectMake(cx - 17 - 44, 14, 30, 30);
+    self.pShuffle.frame = CGRectMake(cx - 17 - 44 - 42, 14, 30, 30);
+    self.pNext.frame = CGRectMake(cx + 17 + 14, 14, 30, 30);
+    self.pRepeat.frame = CGRectMake(cx + 17 + 14 + 42, 14, 30, 30);
+
+    CGFloat barW = MIN(420, W * 0.44);
+    CGFloat barX = cx - barW / 2.0, barY = 54;
+    self.tElapsed.frame = CGRectMake(barX, barY - 4, 34, 12);
+    self.miniTrack.frame = CGRectMake(barX + 38, barY, barW - 76, 4);
+    self.tRemain.frame = CGRectMake(barX + barW - 34, barY - 4, 34, 12);
     [self layoutMiniFill];
 }
 
@@ -254,9 +268,13 @@
     self.miniFill.frame = CGRectMake(0, 0, t.size.width * MAX(0, MIN(1, frac)), t.size.height);
 }
 
-#pragma mark - page switching
+#pragma mark - nav
 
-- (void)railTap:(UIButton *)b { [self selectPage:b.tag]; }
+- (void)goHome { [self selectPage:0]; }
+- (void)goLibrary { [self selectPage:1]; }
+- (void)goRadio { [self selectPage:2]; }
+- (void)goSearch { [self selectPage:3]; }
+- (void)goSettings { [self selectPage:4]; }
 
 - (void)selectPage:(NSInteger)i {
     if (i < 0 || i >= (NSInteger)self.navs.count) return;
@@ -267,15 +285,8 @@
     n.view.frame = self.mainBox.bounds;
     n.view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     [self.mainBox addSubview:n.view];
-    for (NSInteger k = 0; k < (NSInteger)self.railButtons.count; k++)
-        [self railSelect:self.railButtons[k] on:(k == i)];
-}
-
-- (void)railSelect:(UIButton *)b on:(BOOL)on {
-    b.selected = on;
-    b.backgroundColor = on ? [GMTheme panel2] : [UIColor clearColor];
-    b.layer.borderWidth = on ? 0.5 : 0;
-    b.layer.borderColor = [UIColor colorWithRed:0.525 green:0.690 blue:0.631 alpha:0.5].CGColor;
+    self.libHeaderBtn.selected = (i == 1);
+    self.homeBtn.backgroundColor = (i == 0) ? [GMTheme panel2] : [GMTheme panel];
 }
 
 #pragma mark - sidebar playlists
@@ -288,24 +299,41 @@
 - (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return self.playlists.count; }
 
 - (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)ip {
-    UITableViewCell *c = [t dequeueReusableCellWithIdentifier:@"pl"];
+    static NSString *rid = @"pl";
+    UITableViewCell *c = [t dequeueReusableCellWithIdentifier:rid];
     if (!c) {
-        c = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"pl"];
+        c = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:rid];
         c.backgroundColor = [UIColor clearColor];
-        c.textLabel.font = [UIFont systemFontOfSize:14];
-        c.textLabel.textColor = [UIColor colorWithRed:0.81 green:0.83 blue:0.88 alpha:1];
+        c.textLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
+        c.textLabel.textColor = [GMTheme ink];
+        c.detailTextLabel.font = [UIFont systemFontOfSize:12];
+        c.detailTextLabel.textColor = [GMTheme mut];
         UIView *sel = [[UIView alloc] init]; sel.backgroundColor = [GMTheme panel2];
-        sel.layer.cornerRadius = 8; c.selectedBackgroundView = sel;
+        sel.layer.cornerRadius = 6; c.selectedBackgroundView = sel;
+        GMArtView *art = [[GMArtView alloc] initWithFrame:CGRectMake(8, 8, 40, 40)];
+        art.tag = 71; art.layer.cornerRadius = 4;
+        [c.contentView addSubview:art];
     }
     NSDictionary *pl = self.playlists[ip.row];
     c.textLabel.text = pl[@"name"];
+    c.detailTextLabel.text = [NSString stringWithFormat:@"Playlist · %@ songs", pl[@"count"] ?: @"?"];
+    GMArtView *art = [c.contentView viewWithTag:71];
+    [art loadCoverId:nil];   // playlist dict carries no cover id; note-glyph placeholder
     return c;
+}
+
+- (void)tableView:(UITableView *)t willDisplayCell:(UITableViewCell *)c forRowAtIndexPath:(NSIndexPath *)ip {
+    GMArtView *art = [c.contentView viewWithTag:71];
+    art.frame = CGRectMake(8, 8, 40, 40);
+    CGFloat x = 56;
+    c.textLabel.frame = CGRectMake(x, 10, c.contentView.bounds.size.width - x - 8, 18);
+    c.detailTextLabel.frame = CGRectMake(x, 30, c.contentView.bounds.size.width - x - 8, 16);
 }
 
 - (void)tableView:(UITableView *)t didSelectRowAtIndexPath:(NSIndexPath *)ip {
     [t deselectRowAtIndexPath:ip animated:YES];
     NSDictionary *pl = self.playlists[ip.row];
-    [self selectPage:1];   // Library
+    [self selectPage:1];
     GMSubsonicClient *client = [GMApp shared].client;
     if (!client) return;
     NSString *plid = pl[@"id"], *name = pl[@"name"];
@@ -317,11 +345,13 @@
     }];
 }
 
-#pragma mark - player bar
+#pragma mark - player
 
 - (void)prev { [[GMApp shared].player previous]; }
 - (void)next { [[GMApp shared].player next]; }
 - (void)togglePlay { [[GMApp shared].player togglePlayPause]; }
+- (void)shuffle { [[GMApp shared].player toggleShuffle]; }
+- (void)repeatCycle { [[GMApp shared].player cycleRepeat]; }
 
 - (void)openNowPlaying {
     if (![GMApp shared].player.currentTrack) return;
@@ -340,8 +370,9 @@
     self.chipTitle.text = t.title;
     self.chipArtist.text = t.artist;
     [self.chipArt loadTrack:t];
-    [self.pPlay setImage:[GMIcons glyph:(p.isPlaying ? @"pause" : @"play") size:20 color:[GMTheme ink]]
+    [self.pPlay setImage:[GMIcons glyph:(p.isPlaying ? @"pause" : @"play") size:18 color:[UIColor blackColor]]
                forState:UIControlStateNormal];
+    self.pShuffle.tintColor = p.shuffled ? [GMTheme teal] : [GMTheme mut];
     self.tElapsed.text = [self fmt:p.currentTime];
     self.tRemain.text = [self fmt:p.duration];
     [self layoutMiniFill];

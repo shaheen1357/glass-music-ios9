@@ -1,113 +1,178 @@
 #import "GMHomeViewController.h"
 #import "GMApp.h"
 #import "GMLibraryStore.h"
+#import "GMPlaylistStore.h"
 #import "GMCache.h"
 #import "GMPlayer.h"
 #import "GMTrack.h"
-#import "GMTrackCell.h"
+#import "GMSubsonicClient.h"
 #import "GMTrackListViewController.h"
-#import "GMSmartShuffle.h"
 #import "GMMixBuilder.h"
+#import "GMArtView.h"
 #import "GMTheme.h"
 
-// Sections: quick actions, Made for You, Downloaded.
-enum { GMHomeActions, GMHomeMixes, GMHomeDownloads, GMHomeSectionCount };
-
 @implementation GMHomeViewController {
-    NSArray<GMTrack *> *_downloaded;
+    UIScrollView *_scroll;
+    NSArray<NSDictionary *> *_playlists;
     NSArray<GMMix *> *_mixes;
-}
-
-- (instancetype)init {
-    if ((self = [super initWithStyle:UITableViewStyleGrouped])) { self.title = @"Home"; }
-    return self;
+    NSArray<GMTrack *> *_downloaded;
+    CGFloat _laidWidth;
 }
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    [self.tableView registerClass:[GMTrackCell class] forCellReuseIdentifier:@"t"];
-    [GMTheme styleTable:self.tableView];
-    self.view.tintColor = [GMTheme teal];
+    self.title = @"Home";
+    self.view.backgroundColor = [GMTheme bg];
+    _scroll = [[UIScrollView alloc] init];
+    _scroll.alwaysBounceVertical = YES;
+    _scroll.showsVerticalScrollIndicator = NO;
+    [self.view addSubview:_scroll];
+
     NSNotificationCenter *nc = [NSNotificationCenter defaultCenter];
-    [nc addObserver:self selector:@selector(reload) name:GMDownloadsChanged object:nil];
+    [nc addObserver:self selector:@selector(reload) name:GMPlaylistsDidChange object:nil];
     [nc addObserver:self selector:@selector(reload) name:GMLibraryDidChange object:nil];
+    [nc addObserver:self selector:@selector(reload) name:GMDownloadsChanged object:nil];
     [self reload];
 }
 
 - (void)reload {
+    GMApp *app = [GMApp shared];
+    _playlists = app.playlists.playlists;
+    _mixes = [GMMixBuilder mixesFromTracks:app.library.tracks];
     _downloaded = [[GMCache shared] downloadedTracks];
-    _mixes = [GMMixBuilder mixesFromTracks:[GMApp shared].library.tracks];
-    [self.tableView reloadData];
+    _laidWidth = 0;                 // force a rebuild
+    if (self.isViewLoaded) [self.view setNeedsLayout];
 }
 
-- (NSInteger)numberOfSectionsInTableView:(UITableView *)t { return GMHomeSectionCount; }
-
-- (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s {
-    if (s == GMHomeMixes)     return _mixes.count ? @"Made for You" : nil;
-    if (s == GMHomeDownloads) return _downloaded.count ? @"Downloaded" : nil;
-    return nil;
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    _scroll.frame = self.view.bounds;
+    CGFloat W = self.view.bounds.size.width;
+    if (W > 0 && W != _laidWidth) { _laidWidth = W; [self rebuild]; }
 }
 
-- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s {
-    if (s == GMHomeActions)   return 2;
-    if (s == GMHomeMixes)     return _mixes.count;
-    return _downloaded.count;
-}
+#pragma mark - build
 
-- (CGFloat)tableView:(UITableView *)t heightForRowAtIndexPath:(NSIndexPath *)ip {
-    return ip.section == GMHomeActions ? 52 : 56;
-}
+- (void)rebuild {
+    for (UIView *v in [_scroll.subviews copy]) [v removeFromSuperview];
+    CGFloat W = _scroll.bounds.size.width, pad = 16, gap = 14;
+    CGFloat y = 16;
 
-- (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)ip {
-    if (ip.section == GMHomeActions) {
-        UITableViewCell *c = [t dequeueReusableCellWithIdentifier:@"a"];
-        if (!c) c = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"a"];
-        c.textLabel.text = (ip.row == 0) ? @"🔀  Shuffle all songs" : @"✨  Smart Shuffle";
-        c.textLabel.textAlignment = NSTextAlignmentCenter;
-        c.textLabel.textColor = self.view.tintColor;
-        return c;
+    // greeting
+    UILabel *hi = [self sectionLabel:@"Good evening" size:24 at:CGRectMake(pad, y, W - 2 * pad, 30)];
+    [_scroll addSubview:hi]; y += 42;
+
+    // quick grid of playlists (2 columns, up to 8)
+    NSInteger n = MIN((NSInteger)_playlists.count, 8);
+    CGFloat tileW = (W - 2 * pad - gap) / 2.0, tileH = 56;
+    for (NSInteger i = 0; i < n; i++) {
+        NSInteger col = i % 2, row = i / 2;
+        CGRect f = CGRectMake(pad + col * (tileW + gap), y + row * (tileH + gap), tileW, tileH);
+        [_scroll addSubview:[self quickTile:_playlists[i] frame:f index:i]];
     }
-    if (ip.section == GMHomeMixes) {
-        UITableViewCell *c = [t dequeueReusableCellWithIdentifier:@"m"];
-        if (!c) c = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"m"];
-        GMMix *m = _mixes[ip.row];
-        c.textLabel.text = m.title; c.detailTextLabel.text = m.subtitle;
-        c.detailTextLabel.textColor = [UIColor grayColor];
-        c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
-        return c;
+    if (n > 0) y += ((n + 1) / 2) * (tileH + gap) + 8;
+
+    // Made for You shelf
+    if (_mixes.count) {
+        [_scroll addSubview:[self sectionLabel:@"Made for You" size:20 at:CGRectMake(pad, y, W - 2 * pad, 26)]];
+        y += 34;
+        y += [self shelfAt:y kind:1 count:_mixes.count];
+        y += 12;
     }
-    GMTrackCell *c = [t dequeueReusableCellWithIdentifier:@"t" forIndexPath:ip];
-    [c configureWithTrack:_downloaded[ip.row]];
+
+    // Downloaded shelf
+    if (_downloaded.count) {
+        [_scroll addSubview:[self sectionLabel:@"Downloaded" size:20 at:CGRectMake(pad, y, W - 2 * pad, 26)]];
+        y += 34;
+        y += [self shelfAt:y kind:2 count:_downloaded.count];
+        y += 12;
+    }
+
+    _scroll.contentSize = CGSizeMake(W, y + 20);
+}
+
+- (UILabel *)sectionLabel:(NSString *)text size:(CGFloat)sz at:(CGRect)f {
+    UILabel *l = [[UILabel alloc] initWithFrame:f];
+    l.text = text; l.textColor = [GMTheme ink];
+    l.font = [UIFont systemFontOfSize:sz weight:UIFontWeightBold];
+    return l;
+}
+
+- (UIControl *)quickTile:(NSDictionary *)pl frame:(CGRect)f index:(NSInteger)i {
+    UIControl *c = [[UIControl alloc] initWithFrame:f];
+    c.backgroundColor = [GMTheme panel2];
+    c.layer.cornerRadius = 6; c.clipsToBounds = YES;
+    c.tag = i;
+    [c addTarget:self action:@selector(tapPlaylist:) forControlEvents:UIControlEventTouchUpInside];
+    GMArtView *art = [[GMArtView alloc] initWithFrame:CGRectMake(0, 0, f.size.height, f.size.height)];
+    art.layer.cornerRadius = 0; [art loadCoverId:nil];
+    [c addSubview:art];
+    UILabel *l = [[UILabel alloc] initWithFrame:CGRectMake(f.size.height + 10, 0, f.size.width - f.size.height - 16, f.size.height)];
+    l.text = pl[@"name"]; l.textColor = [GMTheme ink];
+    l.font = [UIFont systemFontOfSize:13.5 weight:UIFontWeightSemibold]; l.numberOfLines = 2;
+    [c addSubview:l];
     return c;
 }
 
-- (void)tableView:(UITableView *)t didSelectRowAtIndexPath:(NSIndexPath *)ip {
-    [t deselectRowAtIndexPath:ip animated:YES];
-    GMPlayer *p = [GMApp shared].player;
-    if (ip.section == GMHomeActions) {
-        NSArray *all = [GMApp shared].library.tracks;
-        if (!all.count) return;
-        if (ip.row == 0) {
-            p.shuffled = YES; [p playTracks:all startAt:arc4random_uniform((uint32_t)all.count)];
-        } else {
-            p.shuffled = NO; [p playTracks:[GMSmartShuffle order:all] startAt:0];
-        }
-    } else if (ip.section == GMHomeMixes) {
-        GMMix *m = _mixes[ip.row];
-        GMTrackListViewController *vc = [[GMTrackListViewController alloc]
-            initWithTitle:m.title tracks:m.tracks];
-        [self.navigationController pushViewController:vc animated:YES];
-    } else {
-        p.shuffled = NO; [p playTracks:_downloaded startAt:ip.row];
+// A horizontal shelf of square cards. kind 1 = mixes, 2 = downloaded.
+- (CGFloat)shelfAt:(CGFloat)y kind:(NSInteger)kind count:(NSInteger)count {
+    CGFloat W = _scroll.bounds.size.width, pad = 16, cardW = 128, gap = 14, cardH = cardW + 42;
+    UIScrollView *shelf = [[UIScrollView alloc] initWithFrame:CGRectMake(0, y, W, cardH)];
+    shelf.showsHorizontalScrollIndicator = NO;
+    for (NSInteger i = 0; i < count; i++) {
+        CGRect f = CGRectMake(pad + i * (cardW + gap), 0, cardW, cardH);
+        [shelf addSubview:[self card:kind index:i frame:f]];
     }
+    shelf.contentSize = CGSizeMake(pad * 2 + count * (cardW + gap), cardH);
+    [_scroll addSubview:shelf];
+    return cardH;
 }
 
-- (void)tableView:(UITableView *)t willDisplayCell:(UITableViewCell *)c forRowAtIndexPath:(NSIndexPath *)ip {
-    [GMTheme styleCell:c];
-    if (ip.section == GMHomeActions) c.textLabel.textColor = [GMTheme teal];   // keep the accent actions
+- (UIControl *)card:(NSInteger)kind index:(NSInteger)i frame:(CGRect)f {
+    UIControl *c = [[UIControl alloc] initWithFrame:f];
+    c.tag = (kind * 10000) + i;
+    [c addTarget:self action:@selector(tapCard:) forControlEvents:UIControlEventTouchUpInside];
+    GMArtView *art = [[GMArtView alloc] initWithFrame:CGRectMake(0, 0, f.size.width, f.size.width)];
+    art.layer.cornerRadius = 6;
+    UILabel *t = [[UILabel alloc] initWithFrame:CGRectMake(0, f.size.width + 6, f.size.width, 16)];
+    t.font = [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold]; t.textColor = [GMTheme ink];
+    UILabel *s = [[UILabel alloc] initWithFrame:CGRectMake(0, f.size.width + 23, f.size.width, 15)];
+    s.font = [UIFont systemFontOfSize:11]; s.textColor = [GMTheme mut];
+    if (kind == 1) {
+        GMMix *m = _mixes[i]; t.text = m.title; s.text = m.subtitle; [art loadTrack:m.tracks.firstObject];
+    } else {
+        GMTrack *tr = _downloaded[i]; t.text = tr.title; s.text = tr.artist; [art loadTrack:tr];
+    }
+    [c addSubview:art]; [c addSubview:t]; [c addSubview:s];
+    return c;
 }
-- (void)tableView:(UITableView *)t willDisplayHeaderView:(UIView *)v forSection:(NSInteger)s {
-    [GMTheme styleHeader:v];
+
+#pragma mark - taps
+
+- (void)tapPlaylist:(UIControl *)c {
+    if (c.tag >= (NSInteger)_playlists.count) return;
+    NSDictionary *pl = _playlists[c.tag];
+    NSString *name = pl[@"name"];
+    GMSubsonicClient *client = [GMApp shared].client; if (!client) return;
+    GMTrackListViewController *vc = [[GMTrackListViewController alloc] initWithTitle:name tracks:@[]];
+    [self.navigationController pushViewController:vc animated:YES];
+    [[GMApp shared].playlists songsForPlaylist:pl[@"id"] client:client done:^(NSArray *tracks) {
+        vc.tracks = tracks;
+    }];
+}
+
+- (void)tapCard:(UIControl *)c {
+    NSInteger kind = c.tag / 10000, i = c.tag % 10000;
+    if (kind == 1) {
+        if (i >= (NSInteger)_mixes.count) return;
+        GMMix *m = _mixes[i];
+        [self.navigationController pushViewController:
+            [[GMTrackListViewController alloc] initWithTitle:m.title tracks:m.tracks] animated:YES];
+    } else {
+        if (i >= (NSInteger)_downloaded.count) return;
+        [GMApp shared].player.shuffled = NO;
+        [[GMApp shared].player playTracks:_downloaded startAt:i];
+    }
 }
 
 - (void)dealloc { [[NSNotificationCenter defaultCenter] removeObserver:self]; }

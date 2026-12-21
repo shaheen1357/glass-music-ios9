@@ -1,4 +1,6 @@
 #import <UIKit/UIKit.h>
 
-@interface GMHomeViewController : UITableViewController
+// Spotify-style Home: a quick grid of your playlists over horizontal card
+// shelves ("Made for You", "Downloaded"). A scroll view, not a table.
+@interface GMHomeViewController : UIViewController
 @end
